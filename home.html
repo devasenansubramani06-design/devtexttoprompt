@@ -1,0 +1,815 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Text → Prompt & Video Script Generator</title>
+<style>
+/* =========================
+   Design system & reset
+   ========================= */
+:root{
+  --bg-a:#071033; --bg-b:#0f172a;
+  --card:#0b1220; --muted:#9aa4b2; --text:#e6eef8;
+  --accent:#7c3aed; --accent2:#06b6d4;
+  --success:#10b981; --danger:#ef4444;
+  --radius:12px; --glass: rgba(255,255,255,0.03);
+  --shadow: 0 8px 30px rgba(2,6,23,0.6);
+  --max-width:1100px;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial;
+  background:linear-gradient(180deg,var(--bg-a),var(--bg-b));
+  color:var(--text);padding:28px;
+  -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;
+}
+.container{max-width:var(--max-width);margin:0 auto;display:grid;gap:20px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{width:52px;height:52px;border-radius:12px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:flex;align-items:center;justify-content:center;font-weight:800;box-shadow:var(--shadow)}
+h1{font-size:1.2rem;margin:0}
+.tag{color:var(--muted);font-size:.92rem}
+
+/* ---------- Homepage tiles ---------- */
+.home-tiles{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:880px){ .home-tiles{grid-template-columns:1fr 1fr} }
+.tile{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));padding:24px;border-radius:var(--radius);box-shadow:var(--shadow);cursor:pointer;border:1px solid rgba(255,255,255,0.03);display:flex;flex-direction:column;gap:12px;transition:transform .18s}
+.tile:hover{transform:translateY(-6px)}
+.tile h3{margin:0}
+.tile p{margin:0;color:var(--muted)}
+
+/* ---------- Layout for tools ---------- */
+.tools{display:none;gap:18px}
+.tools.active{display:grid}
+.tools-grid{display:grid;grid-template-columns:1fr;gap:18px}
+@media(min-width:980px){ .tools-grid{grid-template-columns:0.95fr 0.95fr} }
+
+.card{background:var(--card);border-radius:var(--radius);padding:16px;border:1px solid rgba(255,255,255,0.03);box-shadow:var(--shadow)}
+.small{font-size:.88rem;color:var(--muted)}
+label{display:block;color:var(--muted);font-size:.86rem;margin-bottom:8px}
+textarea,input,select{width:100%;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:var(--text);font-size:0.95rem}
+textarea{min-height:140px;resize:vertical;line-height:1.45}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:640px){ .row{grid-template-columns:1fr} }
+
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.chip{padding:8px 12px;border-radius:999px;background:rgba(255,255,255,0.02);cursor:pointer;border:1px solid rgba(255,255,255,0.02);font-size:.88rem}
+.chip.active{background:linear-gradient(90deg,var(--accent),var(--accent2));color:#fff;border-color:transparent;box-shadow:0 6px 18px rgba(124,58,237,0.12)}
+
+.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:10px 14px;border-radius:10px;border:none;cursor:pointer;font-weight:700}
+.btn.primary{background:linear-gradient(90deg,var(--accent),var(--accent2));color:white;box-shadow:0 8px 22px rgba(124,58,237,0.18)}
+.btn.ghost{background:transparent;border:1px solid rgba(255,255,255,0.04);color:var(--text)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+
+.prompt-box{background:rgba(255,255,255,0.02);padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,0.03);min-height:140px;white-space:pre-wrap;font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, "Roboto Mono", monospace}
+.meta{font-size:.88rem;color:var(--muted);margin-bottom:8px}
+.stats{display:flex;gap:12px;color:var(--muted);font-size:.86rem;align-items:center}
+
+/* variations */
+.variations{margin-top:12px;display:grid;gap:10px}
+.variation{background:rgba(255,255,255,0.02);padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,0.03);font-family:monospace;white-space:pre-wrap}
+
+/* history */
+.side-tabs{display:flex;gap:8px;border-bottom:1px solid rgba(255,255,255,0.03);padding-bottom:8px;margin-bottom:12px}
+.tab{padding:8px 12px;border-radius:8px;background:transparent;color:var(--muted);cursor:pointer;border:1px solid rgba(255,255,255,0.02)}
+.tab.active{background:rgba(255,255,255,0.03);color:var(--text)}
+.list{max-height:360px;overflow:auto;padding-right:6px}
+.item{padding:10px;border-radius:8px;background:rgba(255,255,255,0.02);margin-bottom:8px;display:flex;flex-direction:column;gap:8px;border:1px solid rgba(255,255,255,0.02)}
+.item .meta-line{display:flex;justify-content:space-between;gap:8px;font-size:.82rem;color:var(--muted)}
+.item .actions{display:flex;gap:8px;align-items:center}
+
+/* footer & toast */
+footer{display:flex;justify-content:space-between;align-items:center;margin-top:14px;color:var(--muted);font-size:.86rem}
+.toast-wrap{position:fixed;right:18px;bottom:18px;display:flex;flex-direction:column;gap:10px;z-index:9999}
+.toast{background:#081223;color:var(--text);padding:10px 14px;border-radius:8px;box-shadow:var(--shadow);border:1px solid rgba(255,255,255,0.03)}
+
+/* back button */
+.back {cursor:pointer;border-radius:8px;padding:8px 10px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:var(--text);}
+
+/* responsive */
+@media(max-width:980px){ .tools-grid{grid-template-columns:1fr} }
+.hidden{display:none}
+:focus{outline:3px solid rgba(124,58,237,0.14);outline-offset:3px}
+</style>
+</head>
+<body>
+<div class="container" role="application" aria-labelledby="app-title">
+  <header>
+    <div class="brand">
+      <div class="logo" aria-hidden="true">TP</div>
+      <div>
+        <h1 id="app-title">Text → Prompt & Video Script</h1>
+        <div class="tag">Two tools in one: generate general prompts or production-ready video script prompts — all offline.</div>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:8px;align-items:center">
+      <button id="homeBtn" class="back" title="Home">🏠 Home</button>
+      <button id="themeBtn" class="back" title="Toggle theme">🌗 Theme</button>
+      <button id="exportAll" class="back" title="Export history">⬇ Export</button>
+    </div>
+  </header>
+
+  <!-- ========== HOME: choose tile ========== -->
+  <section id="home" class="home-tiles">
+    <div class="tile" id="tile-general" role="button" tabindex="0" aria-pressed="false">
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <h3>✨ Text → Prompt</h3>
+        <div class="small">General prompts (AI art, marketing, chat, code, etc.)</div>
+      </div>
+      <p>Create compact, optimized prompts from plain text or ideas. Copy, download, generate variations, and save to history.</p>
+      <div class="small">Keyboard: Ctrl/Cmd+Enter generate · Ctrl/Cmd+S download</div>
+    </div>
+
+    <div class="tile" id="tile-video" role="button" tabindex="0" aria-pressed="false">
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <h3>🎬 Text → Video Script</h3>
+        <div class="small">Script prompts optimized for video production</div>
+      </div>
+      <p>Turn ideas into production-ready video script prompts (explainer, ad, YouTube, short-form). Variations, share, history included.</p>
+      <div class="small">Includes tone, format, audience, creativity slider.</div>
+    </div>
+  </section>
+
+  <!-- ========== TOOLS AREA ========== -->
+  <section id="tools" class="tools">
+    <div class="tools-grid">
+      <!-- LEFT COLUMN: Generator (switchable between modes) -->
+      <div class="card" id="tool-left">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <div id="toolTitle" style="font-weight:800">Tool</div>
+            <div id="toolSubtitle" class="small">Choose a tool from Home</div>
+          </div>
+          <div class="small meta" id="modeLabel">Mode: —</div>
+        </div>
+
+        <hr style="border:none;border-top:1px solid rgba(255,255,255,0.03);margin:12px 0">
+
+        <!-- Shared Input -->
+        <label for="inputArea">Input text / idea</label>
+        <textarea id="inputArea" placeholder="Type an idea, product description, article excerpt, or a short note..."></textarea>
+
+        <!-- General options (displayed or hidden depending on mode) -->
+        <div id="generalOptions" class="hidden" style="margin-top:12px">
+          <div class="row">
+            <div>
+              <label for="gType">Prompt Type</label>
+              <select id="gType">
+                <option value="ai-art">AI Art</option>
+                <option value="image-description">Image Description</option>
+                <option value="chat-assistant">Chat Assistant</option>
+                <option value="marketing-copy">Marketing Copy</option>
+                <option value="blog-outline">Blog Outline</option>
+                <option value="code-explanation">Code Explanation</option>
+                <option value="product-listing">Product Listing</option>
+              </select>
+            </div>
+            <div>
+              <label for="gLength">Length / Detail</label>
+              <select id="gLength">
+                <option value="short">Short</option>
+                <option value="medium" selected>Medium</option>
+                <option value="long">Long</option>
+                <option value="detailed">Detailed</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="margin-top:10px">
+            <label>Tone / Style (multi)</label>
+            <div class="chips" id="gStyleChips">
+              <div class="chip" data-val="photorealistic">Photorealistic</div>
+              <div class="chip" data-val="cinematic">Cinematic</div>
+              <div class="chip" data-val="minimalist">Minimalist</div>
+              <div class="chip" data-val="whimsical">Whimsical</div>
+              <div class="chip" data-val="formal">Formal</div>
+              <div class="chip" data-val="casual">Casual</div>
+              <div class="chip" data-val="technical">Technical</div>
+              <div class="chip" data-val="humorous">Humorous</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Video options (displayed or hidden depending on mode) -->
+        <div id="videoOptions" class="hidden" style="margin-top:12px">
+          <div class="row">
+            <div>
+              <label for="vFormat">Script Format</label>
+              <select id="vFormat">
+                <option value="explainer">Explainer / How-to</option>
+                <option value="commercial">Commercial / Ad</option>
+                <option value="short-film">Short Film / Narrative</option>
+                <option value="interview">Interview / Dialogue</option>
+                <option value="youtube">YouTube Host Script</option>
+                <option value="tiktok">Short-form (TikTok / Reels)</option>
+              </select>
+            </div>
+            <div>
+              <label for="vLength">Length / Detail</label>
+              <select id="vLength">
+                <option value="short">Short (30-90s)</option>
+                <option value="medium" selected>Medium (2-5 min)</option>
+                <option value="long">Long (6-15 min)</option>
+                <option value="detailed">Detailed shot-by-shot</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="margin-top:10px" class="row">
+            <div>
+              <label for="vTone">Tone / Voice</label>
+              <select id="vTone">
+                <option value="friendly">Friendly</option>
+                <option value="professional">Professional</option>
+                <option value="witty">Witty</option>
+                <option value="inspirational">Inspirational</option>
+                <option value="urgent">Urgent / Persuasive</option>
+              </select>
+            </div>
+            <div>
+              <label for="vAudience">Target audience</label>
+              <input id="vAudience" placeholder="e.g., beginners, parents, gamers" />
+            </div>
+          </div>
+
+          <div style="margin-top:10px">
+            <label>Genres / Styles</label>
+            <div class="chips" id="vStyleChips">
+              <div class="chip" data-val="documentary">Documentary</div>
+              <div class="chip" data-val="cinematic">Cinematic</div>
+              <div class="chip" data-val="educational">Educational</div>
+              <div class="chip" data-val="dramatic">Dramatic</div>
+              <div class="chip" data-val="comedic">Comedic</div>
+              <div class="chip" data-val="minimal">Minimal</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Shared controls -->
+        <div style="margin-top:12px" class="row">
+          <div>
+            <label for="creativity">Creativity</label>
+            <input id="creativity" type="range" min="0" max="100" value="50" />
+            <div class="small" id="creativityVal">50</div>
+          </div>
+          <div>
+            <label for="variationsCount">Variations</label>
+            <select id="variationsCount">
+              <option value="1">1</option>
+              <option value="2">2</option>
+              <option value="3" selected>3</option>
+              <option value="4">4</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="controls">
+          <button id="generateBtn" class="btn primary" title="Generate (Ctrl/Cmd+Enter)">⚡ Generate</button>
+          <button id="variationsBtn" class="btn ghost">🔁 Variations</button>
+          <button id="copyBtn" class="btn ghost" disabled>📋 Copy</button>
+          <button id="downloadBtn" class="btn ghost" disabled>⬇ Download</button>
+          <button id="useTemplateBtn" class="btn ghost" disabled>✍️ Use as Template</button>
+          <div style="flex:1"></div>
+          <input id="shareField" placeholder="Share link" readonly style="background:transparent;border:1px solid rgba(255,255,255,0.03);padding:8px;border-radius:8px;color:var(--muted)">
+          <button id="shareBtn" class="btn ghost">🔗 Share</button>
+        </div>
+      </div>
+
+      <!-- RIGHT COLUMN: Output + Variations + History -->
+      <div style="display:flex;flex-direction:column;gap:12px">
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div>
+              <div class="small">Generated Prompt</div>
+              <div id="metaLine" class="meta">Mode: — · Type: — · Tone: —</div>
+            </div>
+            <div class="stats small" id="charCount">0 chars</div>
+          </div>
+
+          <div id="output" class="prompt-box" style="margin-top:12px">Your generated prompt will appear here.</div>
+
+          <div style="display:flex;gap:8px;align-items:center;margin-top:10px">
+            <button id="favBtn" class="btn ghost" disabled>☆ Favorite</button>
+            <button id="editBtn" class="btn ghost" disabled>✏️ Edit</button>
+            <button id="regenBtn" class="btn ghost">🔄 Regenerate</button>
+            <div style="flex:1"></div>
+            <button id="clearOutputBtn" class="btn ghost">🗑 Clear</button>
+          </div>
+
+          <div id="variationsArea" class="variations hidden"></div>
+        </div>
+
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div>
+              <div class="small">History & Favorites</div>
+            </div>
+            <div style="display:flex;gap:8px">
+              <button id="tabHistory" class="tab active">History</button>
+              <button id="tabFavs" class="tab">Favorites</button>
+            </div>
+          </div>
+
+          <div id="list" class="list" style="margin-top:12px">
+            <!-- items inserted here -->
+          </div>
+
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <button id="clearHistory" class="btn ghost">Clear History</button>
+            <button id="clearFavs" class="btn ghost">Clear Favorites</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div>Works offline — prompts created locally. Save or share using the encoded link.</div>
+    <div class="small">Shortcuts: <strong>Ctrl/Cmd+Enter</strong> generate · <strong>Ctrl/Cmd+S</strong> download · <strong>Esc</strong> clear</div>
+  </footer>
+</div>
+
+<!-- toasts -->
+<div class="toast-wrap" id="toasts" aria-live="polite"></div>
+
+<script>
+/* =================================================
+   Single-file app JS: both tools + homepage + state
+   ================================================= */
+
+/* ----- Utilities ----- */
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const uuid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const nowISO = () => new Date().toISOString();
+
+function toast(msg, ms=1800){
+  const wrap = $('#toasts');
+  const el = document.createElement('div'); el.className='toast'; el.textContent=msg;
+  wrap.appendChild(el);
+  setTimeout(()=>{ el.style.opacity='0'; el.style.transform='translateY(8px)'; setTimeout(()=>el.remove(),300); }, ms);
+}
+
+/* ----- Elements ----- */
+const home = $('#home'), tools = $('#tools');
+const tileGeneral = $('#tile-general'), tileVideo = $('#tile-video');
+const homeBtn = $('#homeBtn'), themeBtn = $('#themeBtn'), exportAll = $('#exportAll');
+
+const toolTitle = $('#toolTitle'), toolSubtitle = $('#toolSubtitle'), modeLabel = $('#modeLabel');
+const inputArea = $('#inputArea');
+
+const generalOptions = $('#generalOptions'), videoOptions = $('#videoOptions');
+
+const gType = $('#gType'), gLength = $('#gLength'), gStyleChips = $$('#gStyleChips .chip');
+const vFormat = $('#vFormat'), vLength = $('#vLength'), vTone = $('#vTone'), vAudience = $('#vAudience'), vStyleChips = $$('#vStyleChips .chip');
+
+const creativity = $('#creativity'), creativityVal = $('#creativityVal'), variationsCount = $('#variationsCount');
+
+const generateBtn = $('#generateBtn'), variationsBtn = $('#variationsBtn'), copyBtn = $('#copyBtn'), downloadBtn = $('#downloadBtn'), useTemplateBtn = $('#useTemplateBtn');
+const shareField = $('#shareField'), shareBtn = $('#shareBtn');
+
+const output = $('#output'), metaLine = $('#metaLine'), charCount = $('#charCount');
+const variationsArea = $('#variationsArea');
+
+const favBtn = $('#favBtn'), editBtn = $('#editBtn'), regenBtn = $('#regenBtn'), clearOutputBtn = $('#clearOutputBtn');
+
+const tabHistory = $('#tabHistory'), tabFavs = $('#tabFavs'), list = $('#list');
+const clearHistory = $('#clearHistory'), clearFavs = $('#clearFavs');
+
+const toasts = $('#toasts');
+
+/* ----- App state & persistence ----- */
+let mode = null; // 'general' or 'video'
+let lastGenerated = null; // {id, prompt, meta, created}
+let historyData = []; // array of items {id, prompt, meta, created, favorite}
+let favorites = [];
+
+const LS_HISTORY = 'tp_history_v1';
+const LS_FAVS = 'tp_favs_v1';
+
+function loadState(){
+  try{
+    historyData = JSON.parse(localStorage.getItem(LS_HISTORY)) || [];
+    favorites = JSON.parse(localStorage.getItem(LS_FAVS)) || [];
+  } catch(e){ historyData=[]; favorites=[]; }
+}
+function saveState(){
+  localStorage.setItem(LS_HISTORY, JSON.stringify(historyData.slice(0,400)));
+  localStorage.setItem(LS_FAVS, JSON.stringify(favorites));
+}
+
+/* ----- Helpers for UI updates ----- */
+function setMode(m){
+  mode = m;
+  home.classList.add('hidden');
+  tools.classList.add('active');
+  if(m === 'general'){
+    toolTitle.textContent = 'Text → Prompt';
+    toolSubtitle.textContent = 'Generate optimized prompts for AI art, marketing, chat assistants and more';
+    modeLabel.textContent = 'Mode: Text → Prompt';
+    generalOptions.classList.remove('hidden');
+    videoOptions.classList.add('hidden');
+  } else {
+    toolTitle.textContent = 'Text → Video Script Prompt';
+    toolSubtitle.textContent = 'Production-ready video script prompts with tone, format & audience';
+    modeLabel.textContent = 'Mode: Text → Video Script';
+    generalOptions.classList.add('hidden');
+    videoOptions.classList.remove('hidden');
+  }
+  // clear output and fields (but not history)
+  output.textContent = 'Your generated prompt will appear here.';
+  metaLine.textContent = `Mode: ${mode} · Type: — · Tone: —`;
+  charCount.textContent = '0 chars';
+  copyBtn.disabled = true; downloadBtn.disabled = true; favBtn.disabled = true; editBtn.disabled = true; useTemplateBtn.disabled = true;
+  variationsArea.innerHTML = ''; variationsArea.classList.add('hidden');
+  shareField.value = '';
+  lastGenerated = null;
+  // focus input
+  inputArea.focus();
+}
+
+/* ----- Chip helpers ----- */
+function toggleChipSet(chips){
+  const set = new Set();
+  chips.forEach(ch=>{
+    ch.addEventListener('click', ()=>{
+      ch.classList.toggle('active');
+      if(ch.classList.contains('active')) set.add(ch.dataset.val);
+      else set.delete(ch.dataset.val);
+    });
+  });
+  return set;
+}
+const gSelected = toggleChipSet(gStyleChips);
+const vSelected = toggleChipSet(vStyleChips);
+
+/* ----- Build prompts (local heuristic composition) ----- */
+function buildGeneralPrompt({ idea, type, length, styles, creativity }){
+  const styleText = styles.length ? `Style: ${styles.join(', ')}.` : '';
+  const req = [
+    `You are a prompt engineer. Create a high-quality ${type} prompt from the input below.`,
+    `Input: "${idea}"`,
+    styleText,
+    `Length/detail: ${length}.`,
+    `Creativity: ${creativity}/100 — ${creativity>70 ? 'Use vivid, imaginative language.' : creativity<30 ? 'Be literal and direct.' : 'Blend clarity and creativity.'}`,
+    `Include any important technical tags (e.g., camera lens, lighting, mood) if applicable.`,
+    `Output: Provide the final prompt only (ready to paste into an AI tool).`
+  ].filter(Boolean).join('\n\n');
+  return req;
+}
+
+function buildVideoPrompt({ idea, format, vlength, tone, audience, styles, creativity }){
+  const styleText = styles.length ? `Style/genre: ${styles.join(', ')}.` : '';
+  const lengthGuidance = {
+    'short': 'Create a concise script suitable for a 30–90 second video: hook, 2–3 beats, CTA.',
+    'medium': 'Create a script for a 2–5 minute video with clear sections (intro, body, closer).',
+    'long': 'Create a 6–15 minute script with timestamps, sections, and optional expansion ideas.',
+    'detailed': 'Create a detailed shot-by-shot script with camera cues, on-screen text, and B-roll suggestions.'
+  }[vlength] || '';
+
+  const composed = [
+    `You are a professional screenwriter. Produce a production-ready ${format} script based on the idea below.`,
+    `Idea: "${idea}"`,
+    `Format guidance: ${lengthGuidance}`,
+    styleText,
+    `Tone: ${tone}. Target audience: ${audience || 'general'}.`,
+    `Creativity: ${creativity}/100.`,
+    `Requirements: include durations/timestamps where relevant, suggest visuals and B-roll, provide speaker labels and concise stage directions.`,
+    `Deliverable: Output the full script, a 2-sentence producer summary, and 3 quick production notes.`
+  ].filter(Boolean).join('\n\n');
+  return composed;
+}
+
+/* ----- Generate & variations ----- */
+function gatherOptions(){
+  const base = { idea: inputArea.value.trim(), creativity: Number(creativity.value) };
+  if(mode==='general'){
+    base.type = gType.value; base.length = gLength.value;
+    base.styles = Array.from(gSelected);
+  } else {
+    base.format = vFormat.value; base.vlength = vLength.value; base.tone = vTone.value; base.audience = $('#vAudience').value.trim();
+    base.styles = Array.from(vSelected);
+  }
+  return base;
+}
+
+function generate(saveHistory=true){
+  const opts = gatherOptions();
+  if(!opts.idea){ toast('Please enter some text or idea.'); return null; }
+  const prompt = mode==='general' ? buildGeneralPrompt(opts) : buildVideoPrompt(opts);
+  // set output
+  output.textContent = prompt;
+  metaLine.textContent = `Mode: ${mode} · Type: ${mode==='general' ? opts.type : opts.format} · Tone: ${mode==='general' ? '—' : opts.tone}`;
+  charCount.textContent = `${prompt.length} chars`;
+  copyBtn.disabled = false; downloadBtn.disabled = false; favBtn.disabled = false; editBtn.disabled = false; useTemplateBtn.disabled = false;
+  variationsArea.innerHTML = ''; variationsArea.classList.add('hidden');
+  // prepare lastGenerated
+  const id = uuid();
+  lastGenerated = { id, prompt, meta: { mode, options: opts }, created: nowISO() };
+  if(saveHistory){
+    historyData.unshift({...lastGenerated, favorite:false});
+    if(historyData.length>400) historyData = historyData.slice(0,400);
+    saveState();
+    renderList(tabHistoryActive ? 'history' : 'favorites');
+  }
+  // share link field
+  shareField.value = buildShareURL(lastGenerated.meta.options);
+  return lastGenerated;
+}
+
+function generateVariations(){
+  if(!lastGenerated) { const res = generate(true); if(!res) return; }
+  // create N variations by tweaking creativity and rotating styles
+  const count = Number(variationsCount.value || 3);
+  const baseMeta = lastGenerated.meta.options;
+  const vars = [];
+  for(let i=0;i<count;i++){
+    const v = JSON.parse(JSON.stringify(baseMeta));
+    const delta = (i - Math.floor(count/2)) * 10;
+    v.creativity = Math.max(0, Math.min(100, (v.creativity || 50) + delta));
+    if(v.styles && v.styles.length>1){
+      v.styles = v.styles.slice(i).concat(v.styles.slice(0,i));
+    }
+    // build prompt
+    const p = v.mode==='general' ? buildGeneralPrompt(v) : buildVideoPrompt(v);
+    vars.push({id: uuid(), prompt: p, meta: v});
+  }
+  // render
+  variationsArea.innerHTML = '';
+  vars.forEach((v, idx)=>{
+    const el = document.createElement('div'); el.className='variation';
+    el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <div style="font-weight:700">Variation ${idx+1}</div>
+      <div style="display:flex;gap:8px">
+        <button data-copy class="btn ghost" style="padding:6px 8px">Copy</button>
+        <button data-dl class="btn ghost" style="padding:6px 8px">Download</button>
+      </div>
+    </div><div style="white-space:pre-wrap;font-family:monospace">${escapeHtml(v.prompt)}</div>`;
+    el.querySelector('[data-copy]').addEventListener('click', ()=>{ navigator.clipboard.writeText(v.prompt); toast('Variation copied'); });
+    el.querySelector('[data-dl]').addEventListener('click', ()=>{ downloadText(`variation_${idx+1}.txt`, v.prompt); });
+    variationsArea.appendChild(el);
+  });
+  variationsArea.classList.remove('hidden');
+}
+
+/* ----- History & favorites UI ----- */
+let tabHistoryActive = true;
+function renderList(tab='history'){
+  list.innerHTML = '';
+  const items = tab==='history' ? historyData : favorites;
+  if(!items || items.length===0){
+    list.innerHTML = `<div class="small" style="padding:14px;color:var(--muted)">No items yet.</div>`;
+    return;
+  }
+  items.forEach(it=>{
+    const div = document.createElement('div'); div.className='item';
+    div.innerHTML = `<div class="meta-line"><div class="small">${new Date(it.created).toLocaleString()}</div><div class="small">${it.meta.mode} · ${it.meta.options.type || it.meta.options.format || ''}</div></div>
+      <div style="font-family:monospace;white-space:pre-wrap">${escapeHtml(it.prompt.slice(0,220))}${it.prompt.length>220?'…':''}</div>
+      <div class="actions">
+        <button data-load class="btn ghost">Load</button>
+        <button data-copy class="btn ghost">Copy</button>
+        <button data-fav class="btn ghost">${it.favorite ? '★ Unfav' : '☆ Fav'}</button>
+        <button data-del class="btn ghost">Delete</button>
+      </div>`;
+    div.querySelector('[data-load]').addEventListener('click', ()=>{
+      lastGenerated = it;
+      output.textContent = it.prompt;
+      metaLine.textContent = `Mode: ${it.meta.mode} · Type: ${it.meta.options.type || it.meta.options.format || '—'}`;
+      charCount.textContent = `${it.prompt.length} chars`;
+      copyBtn.disabled=false; downloadBtn.disabled=false; favBtn.disabled=false; editBtn.disabled=false; useTemplateBtn.disabled=false;
+      toast('Loaded into output');
+    });
+    div.querySelector('[data-copy]').addEventListener('click', ()=>{ navigator.clipboard.writeText(it.prompt); toast('Copied'); });
+    div.querySelector('[data-fav]').addEventListener('click', ()=>{
+      // toggle favorite
+      const idx = historyData.findIndex(h=>h.id===it.id);
+      if(idx>=0){ historyData[idx].favorite = !historyData[idx].favorite; if(historyData[idx].favorite) favorites.unshift(historyData[idx]); else favorites = favorites.filter(f=>f.id!==it.id); }
+      else { // not in history? toggle in favorites list
+        const fidx = favorites.findIndex(f=>f.id===it.id);
+        if(fidx>=0) favorites.splice(fidx,1);
+        else favorites.unshift({...it, favorite:true});
+      }
+      saveState(); renderList(tabHistoryActive ? 'history' : 'favorites');
+    });
+    div.querySelector('[data-del]').addEventListener('click', ()=>{
+      if(tab==='history'){ historyData = historyData.filter(h=>h.id!==it.id); favorites = favorites.filter(f=>f.id!==it.id); }
+      else { favorites = favorites.filter(f=>f.id!==it.id); historyData = historyData.map(h=>h.id===it.id?{...h,favorite:false}:h); }
+      saveState(); renderList(tabHistoryActive ? 'history' : 'favorites');
+    });
+    list.appendChild(div);
+  });
+}
+
+/* ----- Share URL ----- */
+function buildShareURL(opts){
+  // opts = options object representing current options and input
+  try{
+    const payload = {
+      m: mode,
+      o: opts
+    };
+    const enc = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+    return `${location.protocol}//${location.host}${location.pathname}#tp=${enc}`;
+  }catch(e){ return ''; }
+}
+function applyShareFromHash(){
+  if(!location.hash.includes('tp=')) return false;
+  try{
+    const enc = location.hash.split('tp=')[1];
+    const decoded = decodeURIComponent(escape(atob(enc)));
+    const parsed = JSON.parse(decoded);
+    if(parsed && parsed.m){
+      setMode(parsed.m);
+      const opts = parsed.o || {};
+      // populate fields
+      inputArea.value = opts.idea || '';
+      creativity.value = opts.creativity || 50; creativityVal.textContent = creativity.value;
+      if(parsed.m==='general'){
+        gType.value = opts.type || gType.value; gLength.value = opts.length || gLength.value;
+        // styles
+        gStyleChips.forEach(c => c.classList.toggle('active', (opts.styles||[]).includes(c.dataset.val)));
+      } else {
+        vFormat.value = opts.format || vFormat.value; vLength.value = opts.vlength || vLength.value; vTone.value = opts.tone || vTone.value; $('#vAudience').value = opts.audience || '';
+        vStyleChips.forEach(c=> c.classList.toggle('active', (opts.styles||[]).includes(c.dataset.val)));
+      }
+      toast('Loaded shared configuration');
+      return true;
+    }
+  }catch(e){}
+  return false;
+}
+
+/* ----- Download helper ----- */
+function downloadText(filename, text){
+  const blob = new Blob([text], {type:'text/plain'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; a.click();
+  URL.revokeObjectURL(a.href);
+}
+function escapeHtml(s){ return (s||'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'); }
+
+/* ----- Event bindings ----- */
+/* Home tiles */
+tileGeneral.addEventListener('click', ()=> setMode('general'));
+tileVideo.addEventListener('click', ()=> setMode('video'));
+
+/* Home keyboard access */
+[ tileGeneral, tileVideo ].forEach(el=>{
+  el.addEventListener('keydown', (e)=>{ if(e.key==='Enter' || e.key===' ') { e.preventDefault(); el.click(); }});
+});
+
+/* Home button */
+homeBtn.addEventListener('click', ()=> { tools.classList.remove('active'); home.classList.remove('hidden'); });
+
+/* theme */
+let light = false;
+themeBtn.addEventListener('click', ()=>{
+  light = !light;
+  if(light){
+    document.body.style.background = 'linear-gradient(180deg,#f6f8fb,#e9eef6)';
+    document.body.style.color = '#0b1220';
+    document.querySelectorAll('.card').forEach(c=>c.style.background='#fff');
+    toast('Light theme');
+  } else {
+    document.body.style.background = 'linear-gradient(180deg,var(--bg-a),var(--bg-b))';
+    document.body.style.color = 'var(--text)';
+    document.querySelectorAll('.card').forEach(c=>c.style.background='var(--card)');
+    toast('Dark theme');
+  }
+});
+
+/* generate, variations, copy, download */
+generateBtn.addEventListener('click', ()=> { const res = generate(true); if(res) toast('Prompt generated'); });
+variationsBtn.addEventListener('click', ()=> { if(!lastGenerated) generate(true); generateVariations(); });
+copyBtn.addEventListener('click', ()=> { navigator.clipboard.writeText(output.textContent); toast('Copied to clipboard'); });
+downloadBtn.addEventListener('click', ()=> { downloadText('prompt.txt', output.textContent); toast('Downloaded'); });
+useTemplateBtn.addEventListener('click', ()=> { if(lastGenerated) { inputArea.value = lastGenerated.prompt; toast('Loaded into input for editing'); } });
+
+shareBtn.addEventListener('click', ()=>{
+  const opts = gatherOptionsForShare();
+  const url = buildShareURL(opts);
+  shareField.value = url;
+  navigator.clipboard.writeText(url);
+  toast('Share link copied to clipboard');
+});
+
+/* edit/regenerate/fav/clear output */
+editBtn.addEventListener('click', ()=> { if(lastGenerated){ inputArea.value = lastGenerated.prompt; toast('Loaded prompt into input'); } });
+regenBtn.addEventListener('click', ()=> {
+  if(!lastGenerated){ toast('No previous prompt to regenerate'); return; }
+  // repopulate options then regenerate
+  const meta = lastGenerated.meta.options;
+  // set fields
+  inputArea.value = meta.idea || inputArea.value;
+  creativity.value = meta.creativity || creativity.value; creativityVal.textContent = creativity.value;
+  if(meta.type) { gType.value = meta.type; gLength.value = meta.length || gLength.value; gStyleChips.forEach(c=>c.classList.toggle('active',(meta.styles||[]).includes(c.dataset.val))); }
+  if(meta.format) { vFormat.value = meta.format; vLength.value = meta.vlength || vLength.value; vTone.value = meta.tone || vTone.value; $('#vAudience').value = meta.audience || ''; vStyleChips.forEach(c=>c.classList.toggle('active',(meta.styles||[]).includes(c.dataset.val))); }
+  generate(true);
+  toast('Regenerated');
+});
+favBtn.addEventListener('click', ()=>{
+  if(!lastGenerated){ toast('Nothing to favorite'); return; }
+  const exists = historyData.find(h=>h.id===lastGenerated.id);
+  if(exists){ exists.favorite = !exists.favorite; if(exists.favorite) favorites.unshift(exists); else favorites = favorites.filter(f=>f.id!==exists.id); }
+  else { historyData.unshift({...lastGenerated, favorite:true}); favorites.unshift({...lastGenerated, favorite:true}); }
+  saveState(); renderList(tabHistoryActive ? 'history' : 'favorites');
+  toast('Toggled favorite');
+});
+clearOutputBtn.addEventListener('click', ()=> {
+  output.textContent = 'Your generated prompt will appear here.'; lastGenerated = null;
+  copyBtn.disabled=true; downloadBtn.disabled=true; favBtn.disabled=true; editBtn.disabled=true; useTemplateBtn.disabled=true;
+  variationsArea.innerHTML = ''; variationsArea.classList.add('hidden');
+  toast('Cleared output');
+});
+
+/* shareable options gather */
+function gatherOptionsForShare(){
+  const opts = { idea: inputArea.value.trim(), creativity: Number(creativity.value) };
+  if(mode==='general'){ opts.type = gType.value; opts.length = gLength.value; opts.styles = Array.from(gSelected); }
+  else { opts.format = vFormat.value; opts.vlength = vLength.value; opts.tone = vTone.value; opts.audience = $('#vAudience').value.trim(); opts.styles = Array.from(vSelected); }
+  return opts;
+}
+
+/* tabs: history/favs */
+tabHistory.addEventListener('click', ()=>{ tabHistory.classList.add('active'); tabFavs.classList.remove('active'); tabHistoryActive=true; renderList('history'); });
+tabFavs.addEventListener('click', ()=>{ tabFavs.classList.add('active'); tabHistory.classList.remove('active'); tabHistoryActive=false; renderList('favorites'); });
+
+/* clear history/favs */
+clearHistory.addEventListener('click', ()=>{ if(!confirm('Clear all history?')) return; historyData=[]; favorites=[]; saveState(); renderList('history'); toast('History cleared'); });
+clearFavs.addEventListener('click', ()=>{ if(!confirm('Clear favorites?')) return; favorites=[]; historyData = historyData.map(h=>({...h,favorite:false})); saveState(); renderList('favorites'); toast('Favorites cleared'); });
+
+/* export all */
+exportAll.addEventListener('click', ()=> {
+  if(historyData.length===0){ toast('No history to export'); return; }
+  const txt = historyData.map(h=>`${h.created}\nMode:${h.meta.mode}\n${h.prompt}\n\n---\n`).join('\n');
+  downloadText('tp_history.txt', txt); toast('Exported history');
+});
+
+/* keyboard shortcuts */
+document.addEventListener('keydown', (e)=>{
+  if((e.ctrlKey||e.metaKey) && e.key==='Enter'){ e.preventDefault(); generate(true); }
+  if((e.ctrlKey||e.metaKey) && (e.key==='s' || e.key==='S')){ e.preventDefault(); if(!downloadBtn.disabled) downloadBtn.click(); }
+  if(e.key==='Escape'){ clearOutputBtn.click(); inputArea.value=''; toast('Cleared'); }
+});
+
+/* creativity display */
+creativity.addEventListener('input', ()=> creativityVal.textContent = creativity.value);
+
+/* variations generation click */
+variationsBtn.addEventListener('click', ()=> generateVariations());
+
+/* initial load */
+loadState();
+renderList('history');
+renderList('favorites');
+applyShareFromHash();
+
+/* If user clicks from URL share, don't auto-generate but populate fields (handled in applyShareFromHash) */
+
+/* Small helper to ensure fields toggle active when applying share */
+function applyShareFromHash(){ // override earlier placeholder with implementation
+  if(!location.hash.includes('tp=')) return false;
+  try{
+    const enc = location.hash.split('tp=')[1];
+    const decoded = decodeURIComponent(escape(atob(enc)));
+    const parsed = JSON.parse(decoded);
+    if(parsed && parsed.m){
+      setMode(parsed.m);
+      const opts = parsed.o || {};
+      inputArea.value = opts.idea || '';
+      creativity.value = opts.creativity || creativity.value; creativityVal.textContent = creativity.value;
+      if(parsed.m==='general'){
+        gType.value = opts.type || gType.value; gLength.value = opts.length || gLength.value;
+        gStyleChips.forEach(c => c.classList.toggle('active', (opts.styles||[]).includes(c.dataset.val)));
+      } else {
+        vFormat.value = opts.format || vFormat.value; vLength.value = opts.vlength || vLength.value; vTone.value = opts.tone || vTone.value; $('#vAudience').value = opts.audience || '';
+        vStyleChips.forEach(c => c.classList.toggle('active', (opts.styles||[]).includes(c.dataset.val)));
+      }
+      toast('Loaded shared configuration');
+      return true;
+    }
+  }catch(e){ console.warn('share load err', e); }
+  return false;
+}
+
+/* Helper to build share URL (redeclared to ensure using current state) */
+function buildShareURL(opts){
+  try{
+    const payload = { m: mode, o: opts };
+    const enc = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+    return `${location.protocol}//${location.host}${location.pathname}#tp=${enc}`;
+  }catch(e){ return ''; }
+}
+
+/* downloadText & escapeHtml defined earlier in outer scope, reuse them here */
+
+// Ensure initial home visible
+home.classList.remove('hidden');
+tools.classList.remove('active');
+</script>
+<script data-name="BMC-Widget" data-cfasync="false" src="https://cdnjs.buymeacoffee.com/1.0.0/widget.prod.min.js" data-id="ungalnanban" data-description="Support me on Buy me a coffee!" data-message="" data-color="#5F7FFF" data-position="Right" data-x_margin="18" data-y_margin="18"></script>
+</body>
+</html>

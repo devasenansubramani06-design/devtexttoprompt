@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Text → Prompt Generator</title>
+  <style>
+    /* === CSS VARIABLES & RESET === */
+    :root {
+      --primary: #6366f1;
+      --secondary: #8b5cf6;
+      --accent: #ec4899;
+      --bg-gradient-start: #4c1d95;
+      --bg-gradient-end: #6366f1;
+      --card-bg: rgba(255, 255, 255, 0.95);
+      --text-dark: #1f2937;
+      --text-light: #6b7280;
+      --border: #e5e7eb;
+      --success: #10b981;
+      --error: #ef4444;
+      --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.1);
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --transition: all 0.3s ease;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, sans-serif;
+      color: var(--text-dark);
+      background: linear-gradient(135deg, var(--bg-gradient-start), var(--bg-gradient-end));
+      min-height: 100vh;
+    }
+
+    .app-container { padding: 20px; max-width: 1200px; margin: 0 auto; }
+
+    header { text-align: center; color: white; padding: 40px 0 20px; }
+    header svg { width: 200px; }
+    .tagline { opacity: 0.85; font-weight: 300; }
+
+    .grid { display: grid; grid-template-columns: 1fr; gap: 20px; }
+    @media (min-width: 768px) { .grid { grid-template-columns: 1fr 1fr; } }
+
+    .card {
+      background: var(--card-bg);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-md);
+      padding: 24px;
+    }
+    .card-title {
+      font-size: 1.3rem;
+      font-weight: 600;
+      color: var(--primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 160px;
+      padding: 12px;
+      border: 2px solid var(--border);
+      border-radius: var(--radius-sm);
+      resize: vertical;
+      font-family: inherit;
+      font-size: 0.95rem;
+    }
+    textarea:focus { border-color: var(--primary); outline: none; }
+
+    select, input[type="range"] {
+      width: 100%;
+      padding: 8px;
+      border: 2px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-family: inherit;
+    }
+
+    .controls-grid { display: grid; gap: 12px; margin: 16px 0; }
+    @media (min-width: 640px) {
+      .controls-grid { grid-template-columns: 1fr 1fr; }
+    }
+
+    label { font-size: 0.9rem; font-weight: 600; }
+
+    .chips-container { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .chip {
+      padding: 6px 12px;
+      background: var(--border);
+      border-radius: 20px;
+      cursor: pointer;
+      transition: var(--transition);
+      font-size: 0.85rem;
+    }
+    .chip:hover { background: var(--primary); color: white; }
+    .chip.active { background: var(--primary); color: white; }
+
+    .btn-group { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+    button {
+      padding: 10px 20px;
+      border: none;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      font-weight: 600;
+      transition: var(--transition);
+      display: flex; align-items: center; gap: 6px;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      color: white;
+    }
+    .btn-primary:hover { transform: translateY(-2px); }
+    .btn-secondary {
+      background: white;
+      color: var(--primary);
+      border: 2px solid var(--primary);
+    }
+    .btn-secondary:hover { background: var(--primary); color: white; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .prompt-output {
+      background: #f9fafb;
+      border: 2px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px;
+      min-height: 150px;
+      white-space: pre-wrap;
+      margin-bottom: 10px;
+      font-family: monospace;
+    }
+    .prompt-output.empty { color: var(--text-light); font-style: italic; }
+
+    .toast-container {
+      position: fixed;
+      top: 20px; right: 20px;
+      display: flex; flex-direction: column; gap: 10px;
+      z-index: 1000;
+    }
+    .toast {
+      background: white;
+      border-left: 4px solid var(--success);
+      box-shadow: var(--shadow-md);
+      padding: 12px 16px;
+      border-radius: var(--radius-sm);
+      animation: fadeIn 0.3s ease-out;
+    }
+    .toast.error { border-left-color: var(--error); }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateX(100px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+    @keyframes fadeOut {
+      from { opacity: 1; transform: translateX(0); }
+      to { opacity: 0; transform: translateX(100px); }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <header>
+      <svg viewBox="0 0 300 60">
+        <text x="10" y="45" font-family="system-ui" font-size="36" font-weight="700" fill="white">Text → Prompt</text>
+      </svg>
+      <p class="tagline">Transform your ideas into powerful AI prompts</p>
+    </header>
+
+    <main>
+      <div class="grid">
+        <!-- Input -->
+        <div class="card">
+          <h2 class="card-title">📝 Input Text</h2>
+          <textarea id="inputText" placeholder="Enter your idea or text..."></textarea>
+
+          <div class="controls-grid">
+            <div>
+              <label for="promptType">Type</label>
+              <select id="promptType">
+                <option value="ai-art">AI Art</option>
+                <option value="image-description">Image Description</option>
+                <option value="chat-assistant">Chat Assistant</option>
+                <option value="marketing-copy">Marketing Copy</option>
+                <option value="blog-outline">Blog Outline</option>
+                <option value="code-explanation">Code Explanation</option>
+                <option value="product-listing">Product Listing</option>
+                <option value="video-script">Video Script</option>
+              </select>
+            </div>
+            <div>
+              <label for="lengthDetail">Length / Detail</label>
+              <select id="lengthDetail">
+                <option value="short">Short</option>
+                <option value="medium">Medium</option>
+                <option value="long">Long</option>
+                <option value="detailed">Detailed</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Tone / Style</label>
+            <div class="chips-container" id="styleChips">
+              <div class="chip" data-style="photorealistic">Photorealistic</div>
+              <div class="chip" data-style="cinematic">Cinematic</div>
+              <div class="chip" data-style="minimalist">Minimalist</div>
+              <div class="chip" data-style="whimsical">Whimsical</div>
+              <div class="chip" data-style="formal">Formal</div>
+              <div class="chip" data-style="casual">Casual</div>
+              <div class="chip" data-style="technical">Technical</div>
+              <div class="chip" data-style="humorous">Humorous</div>
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-top: 16px;">
+            <label for="creativity">Creativity <span id="creativityValue">50</span></label>
+            <input type="range" id="creativity" min="0" max="100" value="50" />
+          </div>
+
+          <div class="btn-group">
+            <button class="btn-primary" id="generateBtn">⚡ Generate Prompt</button>
+            <button class="btn-secondary" id="clearBtn">🧹 Clear</button>
+          </div>
+        </div>
+
+        <!-- Output -->
+        <div class="card">
+          <h2 class="card-title">✨ Generated Prompt</h2>
+          <div id="promptOutput" class="prompt-output empty">Your generated prompt will appear here...</div>
+          <div class="btn-group">
+            <button class="btn-primary" id="copyBtn" disabled>📋 Copy</button>
+            <button class="btn-secondary" id="downloadBtn" disabled>⬇️ Download</button>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <div class="toast-container"></div>
+
+  <script>
+    // === Helper for Toasts ===
+    function showToast(message, type = "success") {
+      const container = document.querySelector(".toast-container");
+      const toast = document.createElement("div");
+      toast.className = "toast " + (type === "error" ? "error" : "");
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.animation = "fadeOut 0.3s forwards";
+        setTimeout(() => toast.remove(), 300);
+      }, 2000);
+    }
+
+    // === Elements ===
+    const inputText = document.getElementById("inputText");
+    const promptType = document.getElementById("promptType");
+    const lengthDetail = document.getElementById("lengthDetail");
+    const creativity = document.getElementById("creativity");
+    const creativityValue = document.getElementById("creativityValue");
+    const styleChips = document.querySelectorAll("#styleChips .chip");
+    const generateBtn = document.getElementById("generateBtn");
+    const clearBtn = document.getElementById("clearBtn");
+    const promptOutput = document.getElementById("promptOutput");
+    const copyBtn = document.getElementById("copyBtn");
+    const downloadBtn = document.getElementById("downloadBtn");
+
+    let selectedStyles = [];
+
+    // === Chips Selection ===
+    styleChips.forEach(chip => {
+      chip.addEventListener("click", () => {
+        chip.classList.toggle("active");
+        const style = chip.dataset.style;
+        if (chip.classList.contains("active")) selectedStyles.push(style);
+        else selectedStyles = selectedStyles.filter(s => s !== style);
+      });
+    });
+
+    // === Creativity Display ===
+    creativity.addEventListener("input", e => {
+      creativityValue.textContent = e.target.value;
+    });
+
+    // === Generate ===
+    generateBtn.addEventListener("click", () => {
+      const text = inputText.value.trim();
+      if (!text) {
+        showToast("Please enter some text.", "error");
+        return;
+      }
+      const type = promptType.value;
+      const len = lengthDetail.value;
+      const creative = creativity.value;
+      const styles = selectedStyles.length ? selectedStyles.join(", ") : "default";
+      const prompt = `Generate a ${len} ${type} prompt from the idea:\n"${text}"\nTone/Style: ${styles}\nCreativity: ${creative}/100.`;
+      promptOutput.textContent = prompt;
+      promptOutput.classList.remove("empty");
+      copyBtn.disabled = false;
+      downloadBtn.disabled = false;
+      showToast("Prompt generated!");
+    });
+
+    // === Copy ===
+    copyBtn.addEventListener("click", () => {
+      navigator.clipboard.writeText(promptOutput.textContent);
+      showToast("Copied to clipboard!");
+    });
+
+    // === Download ===
+    downloadBtn.addEventListener("click", () => {
+      const blob = new Blob([promptOutput.textContent], { type: "text/plain" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "prompt.txt";
+      a.click();
+      showToast("Downloaded prompt!");
+    });
+
+    // === Clear ===
+    clearBtn.addEventListener("click", () => {
+      inputText.value = "";
+      promptOutput.textContent = "Your generated prompt will appear here...";
+      promptOutput.classList.add("empty");
+      copyBtn.disabled = true;
+      downloadBtn.disabled = true;
+      selectedStyles = [];
+      styleChips.forEach(c => c.classList.remove("active"));
+      showToast("Cleared!");
+    });
+
+    // === Keyboard Shortcuts ===
+    document.addEventListener("keydown", e => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") generateBtn.click();
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        if (!downloadBtn.disabled) downloadBtn.click();
+      }
+      if (e.key === "Escape") clearBtn.click();
+    });
+  </script>
+</body>
+</html>
